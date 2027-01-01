@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prediction Tracker</title>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #68738a;
+      --line: #dde3ed;
+      --paper: #ffffff;
+      --canvas: #f4f6fa;
+      --navy: #263d73;
+      --blue: #506da8;
+      --green: #2f8063;
+      --red: #b75454;
+      --amber: #a97835;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    .topbar {
+      background: var(--navy);
+      color: white;
+      padding: 22px 6vw;
+    }
+    .topbar h1 {
+      margin: 0;
+      font-family: Georgia, Times New Roman, serif;
+      font-size: 30px;
+      letter-spacing: -0.5px;
+    }
+    .topbar p { margin: 5px 0 0; color: #dbe3f4; font-size: 14px; }
+    main {
+      max-width: 1180px;
+      margin: 28px auto 48px;
+      padding: 0 24px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .stat strong { display: block; margin-top: 7px; font-size: 24px; }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      margin-top: 16px;
+      overflow: hidden;
+    }
+    .panel-heading {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      font-weight: 750;
+    }
+    form {
+      display: grid;
+      grid-template-columns: 2fr 0.8fr 1fr auto;
+      gap: 12px;
+      padding: 18px;
+      align-items: end;
+    }
+    label { display: block; color: var(--muted); font-size: 12px; font-weight: 700; margin-bottom: 7px; }
+    input {
+      width: 100%;
+      height: 42px;
+      border: 1px solid #cbd3df;
+      border-radius: 6px;
+      padding: 0 11px;
+      color: var(--ink);
+      background: white;
+      font: inherit;
+    }
+    input:focus { outline: 3px solid rgba(80, 109, 168, 0.15); border-color: var(--blue); }
+    button {
+      height: 42px;
+      border: 0;
+      border-radius: 6px;
+      padding: 0 14px;
+      cursor: pointer;
+      font-weight: 750;
+      font-size: 13px;
+    }
+    .primary { background: var(--navy); color: white; }
+    .primary:hover { background: #1d315e; }
+    .right { background: #e8f4ef; color: var(--green); }
+    .wrong { background: #f8ecec; color: var(--red); }
+    .delete { background: #edf0f5; color: #596274; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      padding: 12px 18px;
+      color: var(--muted);
+      background: #fafbfc;
+      border-bottom: 1px solid var(--line);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    td { padding: 15px 18px; border-bottom: 1px solid #edf0f5; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .prediction { max-width: 430px; font-weight: 650; }
+    .challenge {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+    .confidence { color: var(--muted); }
+    .status {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: capitalize;
+    }
+    .status-pending { background: #fff4df; color: var(--amber); }
+    .status-right { background: #e8f4ef; color: var(--green); }
+    .status-wrong { background: #f8ecec; color: var(--red); }
+    .actions { display: flex; gap: 7px; justify-content: flex-end; }
+    .actions button { height: 34px; padding: 0 10px; }
+    .empty { text-align: center; color: var(--muted); padding: 32px 18px !important; }
+    .message {
+      display: none;
+      margin: 14px 18px 0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .message.error { display: block; background: #f8ecec; color: #8e3d3d; }
+    .message.success { display: block; background: #e8f4ef; color: #28664f; }
+    @media (max-width: 850px) {
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      form { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      main { padding: 0 12px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      form { grid-template-columns: 1fr; }
+      th, td { padding-left: 12px; padding-right: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Prediction Tracker</h1>
+    <p>Record forecasts and track your accuracy</p>
+  </header>
+
+  <main>
+    <section class="stats" aria-label="Prediction statistics">
+      <div class="stat"><span>Total</span><strong id="total">0</strong></div>
+      <div class="stat"><span>Pending</span><strong id="pending">0</strong></div>
+      <div class="stat"><span>Right</span><strong id="right">0</strong></div>
+      <div class="stat"><span>Wrong</span><strong id="wrong">0</strong></div>
+      <div class="stat"><span>Accuracy</span><strong id="accuracy">0%</strong></div>
+      <div class="stat"><span>Avg. confidence</span><strong id="averageConfidence">0%</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">Add a prediction</div>
+      <div id="message" class="message" role="status"></div>
+      <form id="predictionForm">
+        <div>
+          <label for="prediction">Prediction</label>
+          <input id="prediction" name="prediction" type="text" placeholder="What do you expect to happen?" required>
+        </div>
+        <div>
+          <label for="confidence">Confidence (%)</label>
+          <input id="confidence" name="confidence" type="number" min="50" max="100" value="75" required>
+        </div>
+        <div>
+          <label for="checkDate">Check date</label>
+          <input id="checkDate" name="checkDate" type="date" required>
+        </div>
+        <button class="primary" type="submit">Add prediction</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading">All predictions</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Prediction</th>
+              <th>Confidence</th>
+              <th>Check date</th>
+              <th>Outcome</th>
+              <th aria-label="Actions"></th>
+            </tr>
+          </thead>
+          <tbody id="predictionRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = window.location.origin;
+    const form = document.getElementById("predictionForm");
+    const rows = document.getElementById("predictionRows");
+    const message = document.getElementById("message");
+
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    document.getElementById("checkDate").value = tomorrow.toISOString().slice(0, 10);
+
+    function showMessage(text, kind = "success") {
+      message.textContent = text;
+      message.className = `message ${kind}`;
+      window.clearTimeout(showMessage.timer);
+      showMessage.timer = window.setTimeout(() => {
+        message.className = "message";
+      }, 4000);
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+      if (!response.ok) {
+        let detail = "The request could not be completed.";
+        try {
+          const body = await response.json();
+          detail = body.detail || detail;
+        } catch (_) {}
+        throw new Error(detail);
+      }
+      if (response.status === 204) return null;
+      return response.json();
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatDate(value) {
+      if (!value) return "-";
+      const date = new Date(`${value}T00:00:00`);
+      return Number.isNaN(date.getTime())
+        ? value
+        : new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" }).format(date);
+    }
+
+    async function loadStats() {
+      const stats = await api("/stats");
+      document.getElementById("total").textContent = stats.total ?? 0;
+      document.getElementById("pending").textContent = stats.pending ?? 0;
+      document.getElementById("right").textContent = stats.right ?? 0;
+      document.getElementById("wrong").textContent = stats.wrong ?? 0;
+      document.getElementById("accuracy").textContent = `${stats.accuracy ?? 0}%`;
+      document.getElementById("averageConfidence").textContent = `${stats.average_confidence ?? 0}%`;
+    }
+
+    async function loadPredictions() {
+      const predictions = await api("/predictions");
+      if (!predictions.length) {
+        rows.innerHTML = '<tr><td colspan="5" class="empty">No predictions yet.</td></tr>';
+        return;
+      }
+
+      rows.innerHTML = predictions.map((item) => {
+        const outcome = item.outcome || "pending";
+        const pending = outcome === "pending";
+        const actions = pending
+          ? `<button class="right" data-action="right" data-id="${item.id}">Right</button>
+             <button class="wrong" data-action="wrong" data-id="${item.id}">Wrong</button>`
+          : "";
+
+        return `
+          <tr>
+            <td class="prediction">
+              ${escapeHtml(item.prediction)}
+              ${item.ai_challenge ? `<div class="challenge">${escapeHtml(item.ai_challenge)}</div>` : ""}
+            </td>
+            <td class="confidence">${item.confidence}%</td>
+            <td>${formatDate(item.check_date)}</td>
+            <td><span class="status status-${escapeHtml(outcome)}">${escapeHtml(outcome)}</span></td>
+            <td>
+              <div class="actions">
+                ${actions}
+                <button class="delete" data-action="delete" data-id="${item.id}">Delete</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function refresh() {
+      try {
+        await Promise.all([loadStats(), loadPredictions()]);
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submitButton = form.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+
+      try {
+        await api("/predictions", {
+          method: "POST",
+          body: JSON.stringify({
+            prediction: form.prediction.value.trim(),
+            confidence: Number(form.confidence.value),
+            check_date: form.checkDate.value
+          })
+        });
+        form.prediction.value = "";
+        form.confidence.value = 75;
+        showMessage("Prediction added.");
+        await refresh();
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    rows.addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) return;
+      const id = button.dataset.id;
+      const action = button.dataset.action;
+
+      try {
+        if (action === "delete") {
+          await api(`/predictions/${id}`, { method: "DELETE" });
+          showMessage("Prediction deleted.");
+        } else {
+          await api(`/predictions/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ outcome: action })
+          });
+          showMessage(`Prediction marked ${action}.`);
+        }
+        await refresh();
+      } catch (error) {
+        showMessage(error.message, "error");
+      }
+    });
+
+    refresh();
+  </script>
+</body>
+</html>
